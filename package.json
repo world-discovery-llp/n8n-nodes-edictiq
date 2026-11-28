@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "description": "Source-backed regulatory intelligence and workspace insights for n8n via Edict IQ OAuth2.",
   "license": "MIT",
-  "author": "World Discovery LLP",
+  "author": {
+    "name": "World Discovery LLP",
+    "email": "support@edictiq.com"
+  },
   "homepage": "https://edictiq.com",
   "keywords": [
     "n8n-community-node-package",
@@ -49,5 +52,8 @@
   },
   "publishConfig": {
     "access": "public"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
   }
 }

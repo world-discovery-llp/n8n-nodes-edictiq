@@ -1,20 +1,18 @@
 # Edict IQ for n8n
 
-Edict IQ connects to n8n through the **existing central OAuth2/MCP integration**. The community node performs bounded regulatory searches and reads source-backed changes and existing workspace context. It does not create a paid Edict IQ monitor.
+Edict IQ provides source-backed regulatory intelligence and existing organisation workspace insights through a native REST interface backed by the same **central OAuth2/MCP authorization system** used in ChatGPT, Claude and other connectors.
 
-## Connect a new or existing user
+## Connect
+1. Add the Edict IQ OAuth2 API credential in n8n.
+2. Use the existing central sign-up/sign-in/SSO/consent workflow at https://edictiq.com/en/create-account, returning to n8n after approval.
+3. Search approved regulatory updates, retrieve individual changes and evidence, and list workspace impacts or open work.
 
-1. Install the verified Edict IQ community node in n8n (after publication).
-2. Add an **Edict IQ OAuth2** credential and select **Connect**.
-3. The existing Edict IQ sign-in/registration/SSO/consent flow opens. A new account receives its free workspace through the current centralized onboarding and returns to n8n after consent.
-4. Choose **Find Regulatory Changes**, **Get Regulatory Change**, or the other authorised read-only operations. The existing server checks scopes, roles and workspace membership.
+Free research remains available under the current Edict IQ product contract. External OAuth-grant quotas, organisation membership, roles and source-evidence guards are enforced centrally. This node does **not** create paid monitors or grant entitlements.
 
-**Free research remains available** under the existing Edict IQ product contract and OAuth-grant limits. No new organisation-wide quota, Free-plan prohibition or API-key onboarding is part of this node. The server continues to enforce paid Edict IQ monitor entitlements; an OAuth scope alone never grants a paid monitor.
-
-The OAuth2 credential uses n8n's `oAuth2Api` with PKCE and Dynamic Client Registration against `https://edictiq.com/api/mcp`. Real n8n Cloud/self-hosted callback and refresh tests are required before public release. No client secret should be hardcoded in the package.
+## Integration interface
+The vendor-owned, strongly allowlisted REST routes live under `/api/v1/connector-actions/{resource}/{action}`. They delegate to the **existing central Edict IQ authentication and data-contract implementation** without creating a second event store, subscription gate or monitoring engine. The node never sends generic RPC method names.
 
 ## Release
+The `n8n-nodes-edictiq` package is MIT licensed. A separate public GitHub repository, https://github.com/world-discovery-llp/n8n-nodes-edictiq , contains its source. Before releasing version 0.1.0, deploy the additive first-party REST routes, complete a real OAuth signup/SSO/refresh round-trip, execute successful and denied operations against a test organisation, run `npm ci && npm run build && npm test`, the official community scanner and n8n runtime tests. Publish via GitHub Actions + npm provenance and submit the npm URL at https://creators.n8n.io/nodes .
 
-Package: `n8n-nodes-edictiq`. Before publishing, create a standalone public GitHub repository with this package as repository root, set the real repository URL in package.json, run `npm ci && npm run build && npm test`, then use GitHub Actions npm provenance and submit the published npm package at https://creators.n8n.io/nodes .
-
-**Status: draft, not yet published or verified.** The OAuth callback/DCR workflow must be tested using new-user sign-up and returning-user SSO in a real n8n instance.
+Status: **pre-release**. No deployment or npm submission is implied by this README.

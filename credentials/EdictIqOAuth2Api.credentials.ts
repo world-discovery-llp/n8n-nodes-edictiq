@@ -11,7 +11,8 @@ import type { ICredentialType, INodeProperties } from 'n8n-workflow';
  */
 export class EdictIqOAuth2Api implements ICredentialType {
   name = 'edictIqOAuth2Api';
-  displayName = 'Edict IQ OAuth2';
+  displayName = 'Edict IQ OAuth2 API';
+  icon = 'file:../nodes/EdictIq/edictiq.svg' as const;
   documentationUrl = 'https://edictiq.com/en/create-account';
   extends = ['oAuth2Api'];
   properties: INodeProperties[] = [
