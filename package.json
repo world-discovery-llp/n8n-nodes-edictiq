@@ -1,0 +1,53 @@
+{
+  "name": "n8n-nodes-edictiq",
+  "version": "0.1.0",
+  "description": "Source-backed regulatory intelligence and workspace insights for n8n via Edict IQ OAuth2.",
+  "license": "MIT",
+  "author": "World Discovery LLP",
+  "homepage": "https://edictiq.com",
+  "keywords": [
+    "n8n-community-node-package",
+    "n8n",
+    "regulatory intelligence",
+    "compliance",
+    "regtech"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "dist/credentials/EdictIqOAuth2Api.credentials.js",
+    "dist/nodes/EdictIq/EdictIq.node.js",
+    "dist/nodes/EdictIq/edictiq.svg"
+  ],
+  "main": "dist/nodes/EdictIq/EdictIq.node.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/copy-icon.js",
+    "test": "node --test test/*.test.js",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "dist/credentials/EdictIqOAuth2Api.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/EdictIq/EdictIq.node.js"
+    ]
+  },
+  "devDependencies": {
+    "n8n-workflow": "^2.49.6",
+    "typescript": "^5.9.0",
+    "@types/node": "^22.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/world-discovery-llp/n8n-nodes-edictiq.git"
+  },
+  "bugs": {
+    "url": "https://github.com/world-discovery-llp/n8n-nodes-edictiq/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
