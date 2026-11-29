@@ -28,3 +28,11 @@ test('Exposes six bounded read actions with explicit workspace targeting, never 
   assert.match(node, /body\.workspace_id = this\.getNodeParameter\('workspaceId'/);
   assert.doesNotMatch(node, /create_target_monitor|monitor\.write/);
 });
+
+test('Official Edict IQ brand mark is used instead of the temporary letter icon', () => {
+  const icon = fs.readFileSync('nodes/EdictIq/edictiq.svg', 'utf8');
+  assert.match(icon, /#0F6B5D/);
+  assert.match(icon, /#111820/);
+  assert.match(icon, /viewBox="0 0 256 256"/);
+  assert.doesNotMatch(icon, /#152537/);
+});
