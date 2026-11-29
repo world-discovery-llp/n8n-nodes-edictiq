@@ -1,6 +1,5 @@
 name: Publish Edict IQ n8n package
 on:
-  workflow_dispatch:
   release:
     types: [published]
 permissions:
@@ -24,4 +23,4 @@ jobs:
       - name: Verify community node rules
         run: npx --yes @n8n/scan-community-package .
       - name: Publish using npm Trusted Publishing (OIDC)
-        run: npx --yes npm@11.21.3 stage publish --access public
+        run: npm stage publish --access public

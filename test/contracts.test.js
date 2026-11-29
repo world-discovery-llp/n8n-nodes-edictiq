@@ -14,13 +14,17 @@ test('Uses vendor-owned REST routes and central OAuth2, not a generic protocol p
   assert.doesNotMatch(cred, /API Credential|apiKey|clientSecret/);
 });
 
-test('Exposes exactly five read actions, never monitor creation', () => {
+test('Exposes six bounded read actions with explicit workspace targeting, never monitor creation', () => {
   const node = fs.readFileSync('nodes/EdictIq/EdictIq.node.ts', 'utf8');
   for (const op of [
     'search_regulatory_changes', 'get_regulatory_change',
     'get_regulatory_evidence', 'list_workspace_impacts', 'list_workspace_open_work',
+    'list_connected_workspaces',
   ]) assert.match(node, new RegExp(op));
   assert.match(node, /regulatory-changes\/search/);
   assert.match(node, /workspace-impacts\/list/);
+  assert.match(node, /workspaces\/list/);
+  assert.match(node, /body\.organization_id = this\.getNodeParameter\('organizationId'/);
+  assert.match(node, /body\.workspace_id = this\.getNodeParameter\('workspaceId'/);
   assert.doesNotMatch(node, /create_target_monitor|monitor\.write/);
 });

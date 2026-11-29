@@ -13,6 +13,7 @@ const paths: Record<string, string> = {
   get_regulatory_evidence: 'evidence/get',
   list_workspace_impacts: 'workspace-impacts/list',
   list_workspace_open_work: 'open-work/list',
+  list_connected_workspaces: 'workspaces/list',
 };
 
 export class EdictIq implements INodeType {
@@ -31,10 +32,23 @@ export class EdictIq implements INodeType {
     credentials: [{ name: 'edictIqOAuth2Api', required: true }],
     properties: [
       {
+        displayName: 'Resource',
+        name: 'resource',
+        type: 'options',
+        noDataExpression: true,
+        options: [
+          { name: 'Evidence', value: 'evidence' },
+          { name: 'Regulatory Change', value: 'regulatoryChange' },
+          { name: 'Workspace', value: 'workspace' },
+        ],
+        default: 'regulatoryChange',
+      },
+      {
         displayName: 'Operation',
         name: 'operation',
         type: 'options',
         noDataExpression: true,
+        displayOptions: { show: { resource: ['regulatoryChange'] } },
         options: [
           {
             name: 'Find Regulatory Changes',
@@ -48,11 +62,37 @@ export class EdictIq implements INodeType {
             description: 'Read an approved regulatory update',
             action: 'Read a single regulatory change',
           },
+        ],
+        default: 'search_regulatory_changes',
+      },
+      {
+        displayName: 'Operation',
+        name: 'operation',
+        type: 'options',
+        noDataExpression: true,
+        displayOptions: { show: { resource: ['evidence'] } },
+        options: [
           {
             name: 'Get Verified Evidence',
             value: 'get_regulatory_evidence',
             description: 'Read bounded source-backed citations',
             action: 'Read verified evidence',
+          },
+        ],
+        default: 'get_regulatory_evidence',
+      },
+      {
+        displayName: 'Operation',
+        name: 'operation',
+        type: 'options',
+        noDataExpression: true,
+        displayOptions: { show: { resource: ['workspace'] } },
+        options: [
+          {
+            name: 'List Connected Workspaces',
+            value: 'list_connected_workspaces',
+            description: 'Find authorized organization and workspace IDs',
+            action: 'List authorized connected workspaces',
           },
           {
             name: 'List Open Work',
@@ -67,7 +107,7 @@ export class EdictIq implements INodeType {
             action: 'Read existing workspace impact decisions',
           },
         ],
-        default: 'search_regulatory_changes',
+        default: 'list_connected_workspaces',
       },
       {
         displayName: 'Search Query',
@@ -104,6 +144,24 @@ export class EdictIq implements INodeType {
         displayOptions: { show: { operation: ['search_regulatory_changes'] } },
       },
       {
+        displayName: 'Organization ID',
+        name: 'organizationId',
+        type: 'string',
+        default: '',
+        required: true,
+        description: 'Authorized organization ID from List Connected Workspaces',
+        displayOptions: { show: { operation: ['list_workspace_impacts', 'list_workspace_open_work'] } },
+      },
+      {
+        displayName: 'Workspace ID',
+        name: 'workspaceId',
+        type: 'string',
+        default: '',
+        required: true,
+        description: 'Authorized workspace ID from List Connected Workspaces',
+        displayOptions: { show: { operation: ['list_workspace_impacts', 'list_workspace_open_work'] } },
+      },
+      {
         displayName: 'Max Results',
         name: 'maxResults',
         type: 'number',
@@ -134,7 +192,9 @@ export class EdictIq implements INodeType {
           body.limit = this.getNodeParameter('maxResults', i) as number;
         } else if (operation === 'get_regulatory_change' || operation === 'get_regulatory_evidence') {
           body.event_ref = this.getNodeParameter('eventRef', i) as string;
-        } else {
+        } else if (operation === 'list_workspace_impacts' || operation === 'list_workspace_open_work') {
+          body.organization_id = this.getNodeParameter('organizationId', i) as string;
+          body.workspace_id = this.getNodeParameter('workspaceId', i) as string;
           body.limit = this.getNodeParameter('maxResults', i) as number;
         }
 

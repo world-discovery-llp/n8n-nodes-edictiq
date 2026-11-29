@@ -6,7 +6,7 @@ Edict IQ provides source-backed regulatory intelligence and existing workspace i
 
 1. Add the **Edict IQ OAuth2 API** credential in n8n.
 2. Connect via the existing Edict IQ sign-in, signup, email confirmation or SSO process at https://edictiq.com/en/create-account. After consent, you return to n8n.
-3. Search regulatory changes, get a change or source-backed excerpts, or read authorized workspace impacts and open work.
+3. Search regulatory changes, get a change or source-backed excerpts. Use **List Connected Workspaces** to retrieve your authorized organization/workspace IDs before selecting workspace-specific impacts or open work.
 
 Free research remains available under Edict IQ's existing contract and per-OAuth-grant quotas. The node does not create paid monitors, elevate the plan, or alter existing tariff checks.
 

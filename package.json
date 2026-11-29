@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-edictiq",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Source-backed regulatory intelligence and workspace insights for n8n via Edict IQ OAuth2.",
   "license": "MIT",
   "author": {
