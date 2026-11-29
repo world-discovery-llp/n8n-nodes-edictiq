@@ -24,6 +24,8 @@ const paths: Record<string, string> = {
 
 const workspaceOperations = ['list_workspace_impacts', 'list_workspace_open_work', 'list_workspace_monitors', 'get_workspace_impact', 'get_workspace_inventory', 'list_document_checks', 'prepare_upload_handoff', 'create_target_monitor'];
 const limitedOperations = ['search_regulatory_changes', 'list_workspace_impacts', 'list_workspace_open_work', 'list_workspace_monitors', 'get_workspace_inventory', 'list_document_checks'];
+const validUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+type WorkspaceBinding = { organization_id: string; workspace_id: string };
 const commaList = (value: string) => value.split(',').map(v => v.trim()).filter(Boolean).slice(0, 20);
 
 export class EdictIq implements INodeType {
@@ -159,23 +161,21 @@ export class EdictIq implements INodeType {
         default: 'compliance',
         displayOptions: { show: { operation: ['search_regulatory_changes'] } },
       },
+      // Preserve previously saved explicit IDs without showing mandatory technical fields.
+      { displayName: 'Organization ID', name: 'organizationId', type: 'hidden', default: '' },
+      { displayName: 'Workspace ID', name: 'workspaceId', type: 'hidden', default: '' },
       {
-        displayName: 'Organization ID',
-        name: 'organizationId',
-        type: 'string',
-        default: '',
-        required: true,
-        description: 'Authorized organization ID from List Connected Workspaces',
+        displayName: 'Workspace Override',
+        name: 'workspaceOverride',
+        type: 'collection',
+        placeholder: 'Add override',
+        default: {},
+        description: 'Only needed when the connected account authorizes more than one workspace',
         displayOptions: { show: { operation: workspaceOperations } },
-      },
-      {
-        displayName: 'Workspace ID',
-        name: 'workspaceId',
-        type: 'string',
-        default: '',
-        required: true,
-        description: 'Authorized workspace ID from List Connected Workspaces',
-        displayOptions: { show: { operation: workspaceOperations } },
+        options: [
+          { displayName: 'Organization ID', name: 'organizationId', type: 'string', default: '', description: 'Authorized organization ID from List Connected Workspaces' },
+          { displayName: 'Workspace ID', name: 'workspaceId', type: 'string', default: '', description: 'Authorized workspace ID from List Connected Workspaces' },
+        ],
       },
       { displayName: 'Frameworks', name: 'frameworks', type: 'string', default: '', description: 'Optional comma-separated framework filters', displayOptions: { show: { operation: ['search_regulatory_changes'] } } },
       { displayName: 'Sectors', name: 'sectors', type: 'string', default: '', description: 'Optional comma-separated sector filters', displayOptions: { show: { operation: ['search_regulatory_changes'] } } },
@@ -206,6 +206,7 @@ export class EdictIq implements INodeType {
   async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
     const input = this.getInputData();
     const output: INodeExecutionData[] = [];
+    let connectedWorkspaces: WorkspaceBinding[] | undefined;
     for (let i = 0; i < input.length; i++) {
       try {
         const operation = this.getNodeParameter('operation', i) as string;
@@ -225,8 +226,50 @@ export class EdictIq implements INodeType {
         } else if (operation === 'get_regulatory_change' || operation === 'get_regulatory_evidence') {
           body.event_ref = this.getNodeParameter('eventRef', i) as string;
         } else if (workspaceOperations.includes(operation)) {
-          body.organization_id = this.getNodeParameter('organizationId', i) as string;
-          body.workspace_id = this.getNodeParameter('workspaceId', i) as string;
+          // Keep the explicit confirmation gate ahead of all discovery requests.
+          if (operation === 'create_target_monitor' && this.getNodeParameter('confirmCreate', i) !== true) {
+            throw new NodeOperationError(this.getNode(), 'Explicit monitor creation confirmation is required', { itemIndex: i });
+          }
+          const override = (this.getNodeParameter('workspaceOverride', i, {}) || {}) as IDataObject;
+          const explicitOverride = Object.keys(override).length > 0;
+          const organizationId = String((explicitOverride ? override.organizationId : this.getNodeParameter('organizationId', i, '')) || '').trim();
+          const workspaceId = String((explicitOverride ? override.workspaceId : this.getNodeParameter('workspaceId', i, '')) || '').trim();
+          if (explicitOverride || organizationId || workspaceId) {
+            if (!validUuid.test(organizationId) || !validUuid.test(workspaceId)) {
+              throw new NodeOperationError(this.getNode(), 'Provide both valid IDs for a workspace override', { itemIndex: i });
+            }
+            body.organization_id = organizationId;
+            body.workspace_id = workspaceId;
+          } else {
+            if (!connectedWorkspaces) {
+              const discovery = await this.helpers.httpRequestWithAuthentication.call(this, 'edictIqOAuth2Api', {
+                url: 'https://edictiq.com/api/v1/connector-actions/workspaces/list',
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: '{}',
+                json: true,
+              }) as IDataObject;
+              if (!Array.isArray(discovery?.workspaces)) {
+                throw new NodeOperationError(this.getNode(), 'Invalid Edict IQ workspace discovery response', { itemIndex: i });
+              }
+              const unique = new Map<string, WorkspaceBinding>();
+              for (const candidate of discovery.workspaces) {
+                if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) continue;
+                const org = candidate.organization_id;
+                const ws = candidate.workspace_id;
+                if (typeof org !== 'string' || typeof ws !== 'string' || !validUuid.test(org) || !validUuid.test(ws)) continue;
+                unique.set(org + '|' + ws, { organization_id: org, workspace_id: ws });
+              }
+              connectedWorkspaces = [...unique.values()];
+            }
+            if (connectedWorkspaces.length !== 1) {
+              throw new NodeOperationError(this.getNode(), connectedWorkspaces.length === 0
+                ? 'No authorized workspace found. Connect an Edict IQ account with workspace access.'
+                : 'Multiple authorized workspaces found. Use Workspace Override to choose one.', { itemIndex: i });
+            }
+            body.organization_id = connectedWorkspaces[0].organization_id;
+            body.workspace_id = connectedWorkspaces[0].workspace_id;
+          }
           if (limitedOperations.includes(operation)) body.limit = this.getNodeParameter('maxResults', i) as number;
           if (operation === 'list_workspace_impacts') {
             const status = this.getNodeParameter('status', i) as string;
@@ -236,9 +279,6 @@ export class EdictIq implements INodeType {
           } else if (operation === 'prepare_upload_handoff') {
             body.upload_kind = this.getNodeParameter('uploadKind', i) as string;
           } else if (operation === 'create_target_monitor') {
-            if (this.getNodeParameter('confirmCreate', i) !== true) {
-              throw new NodeOperationError(this.getNode(), 'Explicit monitor creation confirmation is required', { itemIndex: i });
-            }
             body.confirm_create = true;
             body.title = this.getNodeParameter('monitorTitle', i) as string;
             body.item_type = this.getNodeParameter('itemType', i) as string;

@@ -12,7 +12,7 @@ function execution(operation, values, response = { items: [{ event_ref: 'approve
     helpers: {
       httpRequestWithAuthentication: async (credential, request) => {
         calls.push({ credential, request });
-        return response;
+        return typeof response === 'function' ? response(request) : response;
       },
     },
   };
@@ -97,4 +97,60 @@ test('UI exposes exactly twelve distinct operations', () => {
   const ops=new EdictIq().description.properties.filter(p=>p.name==='operation').flatMap(p=>p.options.map(o=>o.value));
   assert.equal(ops.length,12);
   assert.equal(new Set(ops).size,12);
+});
+
+const ws2 = '123e4567-e89b-42d3-a456-426614174002';
+const discovered = { organization_id:org, workspace_id:ws };
+const discover = candidates => request => request.url.endsWith('/workspaces/list') ? {workspaces:candidates} : {items:[{id:'test-result'}]};
+for (const [op,params] of [
+  ['list_workspace_impacts',{maxResults:5}], ['list_workspace_open_work',{maxResults:5}],
+  ['list_workspace_monitors',{maxResults:5}], ['get_workspace_impact',{assessmentRef:'impact-1'}],
+  ['get_workspace_inventory',{maxResults:5}], ['list_document_checks',{maxResults:5}],
+  ['prepare_upload_handoff',{uploadKind:'document'}],
+  ['create_target_monitor',{confirmCreate:true,monitorTitle:'DORA',itemType:'keyword',itemValue:'DORA',deliveryCadence:'off',idempotencyKey:org}],
+]) {
+  test('Auto-resolves the single authorized workspace for '+op, async () => {
+    const {context,calls}=execution(op,params,discover([discovered,discovered,{organization_id:org,workspace_id:null}]));
+    await new EdictIq().execute.call(context);
+    assert.equal(calls.length,2);
+    assert.equal(calls[0].request.body,'{}');
+    assert.equal(calls[1].request.body.organization_id,org);
+    assert.equal(calls[1].request.body.workspace_id,ws);
+  });
+}
+test('Fails closed on ambiguous or absent workspace bindings', async () => {
+  for(const [candidates,expected] of [[[],/No authorized workspace/],[[discovered,{organization_id:org,workspace_id:ws2}],/Multiple authorized workspaces/]]) {
+    const {context,calls}=execution('list_workspace_monitors',{maxResults:5},discover(candidates));
+    await assert.rejects(new EdictIq().execute.call(context),expected);
+    assert.equal(calls.length,1);
+  }
+});
+test('Optional override accepts a valid pair but not incomplete values', async () => {
+  for(const [override,expected] of [[{organizationId:org,workspaceId:ws2},true],[{organizationId:org},false]]) {
+    const {context,calls}=execution('list_workspace_monitors',{workspaceOverride:override,maxResults:5});
+    if(expected) {
+      await new EdictIq().execute.call(context);
+      assert.equal(calls.length,1);
+      assert.equal(calls[0].request.body.workspace_id,ws2);
+    } else {
+      await assert.rejects(new EdictIq().execute.call(context),/Provide both valid IDs/);
+      assert.equal(calls.length,0);
+    }
+  }
+});
+test('Only one discovery request per node execution', async () => {
+  const {context,calls}=execution('list_workspace_monitors',{maxResults:5},discover([discovered]));
+  context.getInputData=()=>[{json:{}},{json:{}}];
+  await new EdictIq().execute.call(context);
+  assert.equal(calls.length,3);
+  assert.equal(calls.filter(c=>c.request.url.endsWith('/workspaces/list')).length,1);
+});
+test('No discovery or writes without confirmation', async () => {
+  const {context,calls}=execution('create_target_monitor',{confirmCreate:false});
+  await assert.rejects(new EdictIq().execute.call(context),/Explicit monitor creation confirmation/);
+  assert.equal(calls.length,0);
+});
+test('Empty search remains a successful zero-item n8n result', async () => {
+  const {context}=execution('search_regulatory_changes',{query:'DORA',lens:'compliance',maxResults:5},{items:[],disclosure:{}});
+  assert.deepEqual(await new EdictIq().execute.call(context),[[]]);
 });

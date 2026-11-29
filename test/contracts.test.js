@@ -25,8 +25,9 @@ test('Exposes twelve bounded actions with explicit workspace targeting and confi
   assert.match(node, /regulatory-changes\/search/);
   assert.match(node, /workspace-impacts\/list/);
   assert.match(node, /workspaces\/list/);
-  assert.match(node, /body\.organization_id = this\.getNodeParameter\('organizationId'/);
-  assert.match(node, /body\.workspace_id = this\.getNodeParameter\('workspaceId'/);
+  assert.match(node, /body\.organization_id = connectedWorkspaces\[0\]\.organization_id/);
+  assert.match(node, /body\.workspace_id = connectedWorkspaces\[0\]\.workspace_id/);
+  assert.match(node, /connectedWorkspaces\.length !== 1/);
   assert.match(node, /confirmCreate/);
   assert.match(node, /idempotency_key/);
   assert.doesNotMatch(node, /monitor\.write/);
