@@ -14,7 +14,17 @@ const paths: Record<string, string> = {
   list_workspace_impacts: 'workspace-impacts/list',
   list_workspace_open_work: 'open-work/list',
   list_connected_workspaces: 'workspaces/list',
+  list_workspace_monitors: 'monitors/list',
+  get_workspace_impact: 'workspace-impacts/get',
+  get_workspace_inventory: 'inventory/get',
+  list_document_checks: 'document-checks/list',
+  prepare_upload_handoff: 'uploads/handoff',
+  create_target_monitor: 'monitors/create',
 };
+
+const workspaceOperations = ['list_workspace_impacts', 'list_workspace_open_work', 'list_workspace_monitors', 'get_workspace_impact', 'get_workspace_inventory', 'list_document_checks', 'prepare_upload_handoff', 'create_target_monitor'];
+const limitedOperations = ['search_regulatory_changes', 'list_workspace_impacts', 'list_workspace_open_work', 'list_workspace_monitors', 'get_workspace_inventory', 'list_document_checks'];
+const commaList = (value: string) => value.split(',').map(v => v.trim()).filter(Boolean).slice(0, 20);
 
 export class EdictIq implements INodeType {
   description: INodeTypeDescription = {
@@ -23,7 +33,7 @@ export class EdictIq implements INodeType {
     icon: { light: 'file:edictiq.svg', dark: 'file:edictiq.svg' },
     group: ['transform'],
     version: 1,
-    description: 'Search regulatory intelligence and read approved workspace context',
+    description: 'Search regulatory intelligence, inspect workspace context and manage target monitors',
     defaults: { name: 'Edict IQ' },
     subtitle: '={{$parameter["operation"]}}',
     inputs: [NodeConnectionTypes.Main],
@@ -88,12 +98,16 @@ export class EdictIq implements INodeType {
         noDataExpression: true,
         displayOptions: { show: { resource: ['workspace'] } },
         options: [
+          { name: 'Create Target Monitor', value: 'create_target_monitor', description: 'Create a target monitor subject to consent and plan limits', action: 'Create a target monitor' },
+          { name: 'Get Workspace Impact', value: 'get_workspace_impact', description: 'Read an impact decision chain', action: 'Read a workspace impact decision chain' },
+          { name: 'Get Workspace Inventory', value: 'get_workspace_inventory', description: 'Read a bounded entity and portfolio overview', action: 'Read workspace inventory' },
           {
             name: 'List Connected Workspaces',
             value: 'list_connected_workspaces',
             description: 'Find authorized organization and workspace IDs',
             action: 'List authorized connected workspaces',
           },
+          { name: 'List Document Checks', value: 'list_document_checks', description: 'Read document analysis status', action: 'List document checks' },
           {
             name: 'List Open Work',
             value: 'list_workspace_open_work',
@@ -106,6 +120,8 @@ export class EdictIq implements INodeType {
             description: 'Read existing impact decisions',
             action: 'Read existing workspace impact decisions',
           },
+          { name: 'List Workspace Monitors', value: 'list_workspace_monitors', description: 'Read saved workspace monitors', action: 'List workspace monitors' },
+          { name: 'Prepare Upload Handoff', value: 'prepare_upload_handoff', description: 'Get a browser upload link without transferring files', action: 'Get a secure upload link' },
         ],
         default: 'list_connected_workspaces',
       },
@@ -150,7 +166,7 @@ export class EdictIq implements INodeType {
         default: '',
         required: true,
         description: 'Authorized organization ID from List Connected Workspaces',
-        displayOptions: { show: { operation: ['list_workspace_impacts', 'list_workspace_open_work'] } },
+        displayOptions: { show: { operation: workspaceOperations } },
       },
       {
         displayName: 'Workspace ID',
@@ -159,8 +175,20 @@ export class EdictIq implements INodeType {
         default: '',
         required: true,
         description: 'Authorized workspace ID from List Connected Workspaces',
-        displayOptions: { show: { operation: ['list_workspace_impacts', 'list_workspace_open_work'] } },
+        displayOptions: { show: { operation: workspaceOperations } },
       },
+      { displayName: 'Frameworks', name: 'frameworks', type: 'string', default: '', description: 'Optional comma-separated framework filters', displayOptions: { show: { operation: ['search_regulatory_changes'] } } },
+      { displayName: 'Sectors', name: 'sectors', type: 'string', default: '', description: 'Optional comma-separated sector filters', displayOptions: { show: { operation: ['search_regulatory_changes'] } } },
+      { displayName: 'Status', name: 'status', type: 'string', default: '', description: 'Optional impact status filter', displayOptions: { show: { operation: ['list_workspace_impacts'] } } },
+      { displayName: 'Assessment Reference', name: 'assessmentRef', type: 'string', default: '', required: true, displayOptions: { show: { operation: ['get_workspace_impact'] } } },
+      { displayName: 'Upload Kind', name: 'uploadKind', type: 'options', default: 'document', options: [{ name: 'Document', value: 'document' }, { name: 'Legal Entities', value: 'entities' }, { name: 'Portfolio', value: 'portfolio' }], displayOptions: { show: { operation: ['prepare_upload_handoff'] } } },
+      { displayName: 'Title', name: 'monitorTitle', type: 'string', default: '', required: true, displayOptions: { show: { operation: ['create_target_monitor'] } } },
+      { displayName: 'Target Type', name: 'itemType', type: 'options', default: 'keyword', options: [{name:'Authority',value:'authority'},{name:'Framework',value:'framework'},{name:'Jurisdiction',value:'jurisdiction'},{name:'Keyword',value:'keyword'},{name:'Proceeding',value:'proceeding'},{name:'Sector',value:'sector'},{name:'Source',value:'source'},{name:'Topic',value:'topic'}], displayOptions: { show: { operation: ['create_target_monitor'] } } },
+      { displayName: 'Target Value', name: 'itemValue', type: 'string', default: '', required: true, displayOptions: { show: { operation: ['create_target_monitor'] } } },
+      { displayName: 'Description', name: 'monitorDescription', type: 'string', default: '', displayOptions: { show: { operation: ['create_target_monitor'] } } },
+      { displayName: 'Delivery Cadence', name: 'deliveryCadence', type: 'options', default: 'off', options: [{name:'Daily',value:'daily'},{name:'Immediate',value:'immediate'},{name:'Off',value:'off'},{name:'Weekly',value:'weekly'}], displayOptions: { show: { operation: ['create_target_monitor'] } } },
+      { displayName: 'Idempotency Key', name: 'idempotencyKey', type: 'string', default: '', required: true, description: 'Stable UUID for one intended creation; reuse on retries', displayOptions: { show: { operation: ['create_target_monitor'] } } },
+      { displayName: 'Confirm Monitor Creation', name: 'confirmCreate', type: 'boolean', default: false, noDataExpression: true, description: 'Whether to explicitly authorize this state-changing action; existing Edict IQ plan limits apply', displayOptions: { show: { operation: ['create_target_monitor'] } } },
       {
         displayName: 'Max Results',
         name: 'maxResults',
@@ -169,7 +197,7 @@ export class EdictIq implements INodeType {
         description: 'Maximum number of results to return, up to 10',
         typeOptions: { minValue: 1, maxValue: 10 },
         displayOptions: {
-          show: { operation: ['search_regulatory_changes', 'list_workspace_impacts', 'list_workspace_open_work'] },
+          show: { operation: limitedOperations },
         },
       },
     ],
@@ -190,19 +218,43 @@ export class EdictIq implements INodeType {
           body.jurisdiction = this.getNodeParameter('jurisdiction', i) as string;
           body.lens = this.getNodeParameter('lens', i) as string;
           body.limit = this.getNodeParameter('maxResults', i) as number;
+          const frameworks = commaList(String(this.getNodeParameter('frameworks', i) || ''));
+          const sectors = commaList(String(this.getNodeParameter('sectors', i) || ''));
+          if (frameworks.length) body.frameworks = frameworks;
+          if (sectors.length) body.sectors = sectors;
         } else if (operation === 'get_regulatory_change' || operation === 'get_regulatory_evidence') {
           body.event_ref = this.getNodeParameter('eventRef', i) as string;
-        } else if (operation === 'list_workspace_impacts' || operation === 'list_workspace_open_work') {
+        } else if (workspaceOperations.includes(operation)) {
           body.organization_id = this.getNodeParameter('organizationId', i) as string;
           body.workspace_id = this.getNodeParameter('workspaceId', i) as string;
-          body.limit = this.getNodeParameter('maxResults', i) as number;
+          if (limitedOperations.includes(operation)) body.limit = this.getNodeParameter('maxResults', i) as number;
+          if (operation === 'list_workspace_impacts') {
+            const status = this.getNodeParameter('status', i) as string;
+            if (status) body.status = status;
+          } else if (operation === 'get_workspace_impact') {
+            body.assessment_ref = this.getNodeParameter('assessmentRef', i) as string;
+          } else if (operation === 'prepare_upload_handoff') {
+            body.upload_kind = this.getNodeParameter('uploadKind', i) as string;
+          } else if (operation === 'create_target_monitor') {
+            if (this.getNodeParameter('confirmCreate', i) !== true) {
+              throw new NodeOperationError(this.getNode(), 'Explicit monitor creation confirmation is required', { itemIndex: i });
+            }
+            body.confirm_create = true;
+            body.title = this.getNodeParameter('monitorTitle', i) as string;
+            body.item_type = this.getNodeParameter('itemType', i) as string;
+            body.item_value = this.getNodeParameter('itemValue', i) as string;
+            body.description = this.getNodeParameter('monitorDescription', i) as string;
+            body.delivery_cadence = this.getNodeParameter('deliveryCadence', i) as string;
+            body.idempotency_key = this.getNodeParameter('idempotencyKey', i) as string;
+          }
         }
 
         const response = await this.helpers.httpRequestWithAuthentication.call(this, 'edictIqOAuth2Api', {
           url: `https://edictiq.com/api/v1/connector-actions/${route}`,
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body,
+          // n8n can omit an empty object body; send explicit JSON for workspace discovery.
+          body: operation === 'list_connected_workspaces' ? '{}' : body,
           json: true,
         }) as IDataObject;
 
